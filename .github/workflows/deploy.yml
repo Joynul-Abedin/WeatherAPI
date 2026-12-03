@@ -1,0 +1,69 @@
+name: Deploy Weather API
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # never stop a deploy halfway
+
+jobs:
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to Oracle Cloud
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 22
+          script: |
+            set -e
+            cd /home/ubuntu/WeatherAPI
+
+            PREVIOUS=$(git rev-parse HEAD)
+
+            # Sync to the remote exactly (.env is untracked, so it is kept)
+            git fetch origin main
+            git reset --hard origin/main
+            RELEASE=$(git rev-parse --short HEAD)
+
+            npm ci --omit=dev --no-audit --no-fund
+
+            # Zero-downtime reload: cluster instances are replaced one at a time,
+            # each only after it signals ready. Starts the app on the first deploy.
+            RELEASE_ID=$RELEASE pm2 startOrReload ecosystem.config.js --update-env
+
+            # Health: the NEW release must answer /api/health 4 times in a row
+            PORT=$(node -e "require('dotenv').config({ quiet: true }); console.log(process.env.PORT || 3000)")
+            healthy() {
+              streak=0
+              for i in $(seq 1 30); do
+                if curl -fsS --max-time 3 "http://127.0.0.1:$PORT/api/health" 2>/dev/null | grep -q "\"release\":\"$1\""; then
+                  streak=$((streak + 1)); [ "$streak" -ge 4 ] && return 0
+                else
+                  streak=0
+                fi
+                sleep 1
+              done
+              return 1
+            }
+
+            if healthy "$RELEASE"; then
+              pm2 save
+              echo "Deployed $RELEASE. Health check passed."
+            else
+              echo "Health check failed for $RELEASE. Rolling back to ${PREVIOUS:0:7}."
+              pm2 logs weather-api --lines 30 --nostream || true
+              git reset --hard "$PREVIOUS"
+              npm ci --omit=dev --no-audit --no-fund
+              RELEASE_ID=$(git rev-parse --short HEAD) pm2 startOrReload ecosystem.config.js --update-env
+              pm2 save
+              exit 1
+            fi
