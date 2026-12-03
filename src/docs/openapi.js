@@ -69,6 +69,7 @@ module.exports = {
   security: [], // public API: no authentication required
   tags: [
     { name: 'Weather', description: 'Current conditions, forecast and history' },
+    { name: 'Widgets', description: 'The compact weather the Glyph widgets read' },
     { name: 'Astronomy', description: 'Sunrise, sunset and moon data' },
     { name: 'Health', description: 'Service status' }
   ],
@@ -150,6 +151,34 @@ module.exports = {
         }
       }
     },
+    '/v1/atmosphere': {
+      get: {
+        tags: ['Widgets'],
+        operationId: 'getAtmosphere',
+        summary: 'The weather the Glyph widgets read',
+        description: [
+          'One compact answer for a position: the sky now, today\'s high and low, and every hour of the forecast (today and the next two days, UTC timestamps).',
+          '',
+          `- The position is rounded to a ${config.atmosphere.cellDegrees} degree cell (about 11 km) first; everyone in a cell shares one stored forecast.`,
+          `- A cell is fetched again when asked for after ${config.atmosphere.refreshMinutes} minutes, and never kept past ${config.atmosphere.forecastMaxHours} hours.`,
+          `- \`now\` is the provider's current conditions while they are under ${config.atmosphere.currentMaxMinutes} minutes old, otherwise the forecast hour that contains the moment.`,
+          '- `stale: true` means the provider could not be reached and the stored forecast is served as it is.',
+          '- `condition` is one of the Glyph sky conditions: clear, mostlyClear, partlyCloudy, mostlyCloudy, cloudy, haze, smoke, dust, fog, drizzle, sunShowers, rain, heavyRain, thunderstorm, strongStorm, flurries, snow, heavySnow, blizzard, sleet, freezingRain, hail, breezy, windy, hot, frigid.',
+          '- Show `attribution.text` to end users: the provider terms require it.'
+        ].join('\n'),
+        parameters: latLonQuery,
+        responses: {
+          200: {
+            description: 'Atmosphere report',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/Atmosphere' } } }
+          },
+          400: errorResponse('Invalid input (missing or out-of-range lat/lon).'),
+          429: commonErrors[429],
+          502: errorResponse('The weather provider returned an error and nothing is stored for this cell.'),
+          503: errorResponse('Provider quota or the hourly call budget is spent, and nothing is stored for this cell.')
+        }
+      }
+    },
     '/health': {
       get: {
         tags: ['Health'],
@@ -192,6 +221,47 @@ module.exports = {
         properties: {
           message: { type: 'string', example: 'lat must be a number between -90 and 90.' },
           details: { description: 'Extra information, when available' }
+        }
+      },
+      AtmosphereNow: {
+        type: 'object',
+        properties: {
+          observedAt: { type: 'string', format: 'date-time' },
+          condition: { type: 'string', example: 'partlyCloudy' },
+          temperatureC: { type: 'number', example: 10.3 },
+          cloudCover: { type: 'number', minimum: 0, maximum: 1, example: 0.96 },
+          isDaylight: { type: 'boolean' },
+          precipitationMmPerHour: { type: 'number', example: 0.01 },
+          windKph: { type: 'number', example: 6.8 },
+          windFromDegrees: { type: 'number', nullable: true, example: 102 }
+        }
+      },
+      AtmosphereHour: {
+        type: 'object',
+        properties: {
+          date: { type: 'string', format: 'date-time', description: 'Start of the hour (UTC)' },
+          condition: { type: 'string', example: 'rain' },
+          temperatureC: { type: 'number' },
+          feelsLikeC: { type: 'number' },
+          precipitationChance: { type: 'number', minimum: 0, maximum: 1 },
+          cloudCover: { type: 'number', minimum: 0, maximum: 1 },
+          uvIndex: { type: 'integer' },
+          windKph: { type: 'number' }
+        }
+      },
+      Atmosphere: {
+        type: 'object',
+        properties: {
+          version: { type: 'integer', example: 1 },
+          source: { type: 'string', example: 'WeatherAPI.com' },
+          fetchedAt: { type: 'string', format: 'date-time', description: 'When the cell was last fetched from the provider' },
+          timezone: { type: 'string', example: 'Europe/London' },
+          now: { $ref: '#/components/schemas/AtmosphereNow' },
+          highC: { type: 'number', nullable: true },
+          lowC: { type: 'number', nullable: true },
+          hours: { type: 'array', items: { $ref: '#/components/schemas/AtmosphereHour' } },
+          stale: { type: 'boolean', description: 'Present and true when the provider failed and the stored forecast is served as it is' },
+          attribution: { $ref: '#/components/schemas/Attribution' }
         }
       },
       Attribution: {

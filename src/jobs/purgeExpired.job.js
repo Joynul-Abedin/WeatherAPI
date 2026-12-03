@@ -5,9 +5,9 @@ const { purgeExpiredData } = require('../services/retention.service');
 
 async function runPurge() {
   try {
-    const { weather, astronomy } = await purgeExpiredData();
-    if (weather || astronomy) {
-      console.log(`Purged expired data: ${weather} weather, ${astronomy} astronomy rows.`);
+    const { weather, astronomy, atmosphere } = await purgeExpiredData();
+    if (weather || astronomy || atmosphere) {
+      console.log(`Purged expired data: ${weather} weather, ${astronomy} astronomy, ${atmosphere} atmosphere rows.`);
     }
   } catch (err) {
     console.error('Purge job failed:', err.message);

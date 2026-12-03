@@ -15,7 +15,8 @@ function errorHandler(err, req, res, next) {
   }
 
   // Unexpected error: log it, but don't leak internals to the client
-  console.error(`Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+  // req.path, not originalUrl: the query string holds the person's (rounded) position and must not reach the logs
+  console.error(`Unhandled error on ${req.method} ${req.path}:`, err);
   res.status(500).json({ message: 'Internal server error.' });
 }
 

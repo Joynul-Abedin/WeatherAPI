@@ -43,6 +43,18 @@ async function initDb() {
     );
     CREATE INDEX IF NOT EXISTS weather_history_date_idx ON weather_history (date);
 
+    -- One forecast per 0.1 degree cell for /api/v1/atmosphere. The forecast part may be kept 24 hours; \`current\` only 55 minutes
+    -- (provider terms), so it is cleared by the purge job while the row lives on.
+    CREATE TABLE IF NOT EXISTS atmosphere_cells (
+      cell               TEXT PRIMARY KEY,
+      forecast           JSONB NOT NULL,
+      current            JSONB,
+      current_expires_at TIMESTAMPTZ,
+      fetched_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expires_at         TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS atmosphere_cells_expires_at_idx ON atmosphere_cells (expires_at);
+
     -- Provider calls per calendar month (UTC), to stay inside the plan quota
     CREATE TABLE IF NOT EXISTS api_usage (
       month TEXT PRIMARY KEY,

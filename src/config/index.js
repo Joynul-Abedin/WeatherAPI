@@ -67,6 +67,16 @@ module.exports = {
     purgeSchedule: '*/5 * * * *' // delete expired provider data every 5 minutes
   },
 
+  // GET /api/v1/atmosphere: what the Glyph widgets read. One stored forecast per 0.1 degree cell (about 11 km), shared by everyone in it.
+  atmosphere: {
+    cellDegrees: 0.1, // positions are rounded to this before anything else happens; finer ones are never stored or sent on
+    refreshMinutes: number('ATMOSPHERE_REFRESH_MINUTES', 180), // a cell is fetched again when asked for after this long
+    forecastMaxHours: 24, // provider terms: forecast data may be cached 24 hours; past that the cell is deleted and never served
+    currentMaxMinutes: 55, // provider terms: current conditions 60 minutes; after this the forecast hour stands in
+    maxProviderCallsPerHour: number('ATMOSPHERE_MAX_CALLS_PER_HOUR', 250), // a scan of many cells cannot burn the monthly quota in a day
+    ratePerMinute: number('ATMOSPHERE_RATE_PER_MINUTE', 20) // per client IP; a phone needs one a few minutes
+  },
+
   rateLimit: {
     windowMs: 60 * 1000,
     maxRequests: number('RATE_LIMIT_PER_MINUTE', 60) // per client IP
