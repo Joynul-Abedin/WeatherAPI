@@ -103,3 +103,11 @@ test('the hourly call budget stops a scan', () => {
   assert.equal(allowed, config.atmosphere.maxProviderCallsPerHour);
   assert.equal(takeCallBudget(start + 3600 * 1000 + 100), true, 'an hour later there is room again');
 });
+
+test('the end-user disclaimer is the wording the provider terms ask for', () => {
+  const text = config.attribution.disclaimer;
+  assert.match(text, /^Weather information displayed here is provided for general informational purposes only\./);
+  assert.match(text, /probabilistic and may not be accurate for your specific location or time/);
+  assert.match(text, /sole basis for decisions involving personal safety, aviation, marine navigation, emergency planning, or other safety-critical activities/);
+  assert.match(text, /consult official meteorological services and relevant authorities for decisions where accuracy is critical\.$/);
+});

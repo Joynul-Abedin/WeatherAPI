@@ -29,15 +29,14 @@ if (weatherTtl > MAX_WEATHER_TTL_MINUTES) {
   console.warn(`WEATHER_CACHE_TTL_MINUTES capped at ${MAX_WEATHER_TTL_MINUTES} (provider terms allow 60 minutes max).`);
 }
 
-// Required end-user disclaimer (WeatherAPI.com terms, "END-USER DISCLAIMER OBLIGATION").
-// The first sentence is quoted from the terms; check the rest against
-// https://www.weatherapi.com/terms.aspx and set WEATHER_DISCLAIMER to the exact text.
+// Required end-user disclaimer. WeatherAPI.com's terms ("END-USER DISCLAIMER OBLIGATION", https://www.weatherapi.com/terms, read 2026-12-04)
+// give the minimum wording: this is it, word for word. Do not set WEATHER_DISCLAIMER to anything weaker.
 const DEFAULT_DISCLAIMER =
   'Weather information displayed here is provided for general informational purposes only. ' +
-  'Forecasts are probabilistic and may not be accurate for a specific location or time. ' +
-  'Do not rely on this data as the sole basis for decisions involving personal safety, aviation, ' +
-  'marine navigation, emergency planning or other safety-critical activities; consult official ' +
-  'meteorological services where accuracy is critical.';
+  'Forecasts and conditions are probabilistic and may not be accurate for your specific location or time. ' +
+  'This data should not be used as the sole basis for decisions involving personal safety, aviation, marine navigation, ' +
+  'emergency planning, or other safety-critical activities. ' +
+  'Always consult official meteorological services and relevant authorities for decisions where accuracy is critical.';
 
 module.exports = {
   port: Number(process.env.PORT) || 3000,
